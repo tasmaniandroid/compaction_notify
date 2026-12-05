@@ -117,6 +117,27 @@ Compaction is not a substitute for memory discipline — it summarises lossily.
 The meter buys you the chance to checkpoint (memory, a commit, a handover note)
 *before* the summary happens.
 
+## For autonomous / overnight agents: the checkpoint gate
+
+The meter + toasts warn *you*. An unattended agent (an overnight hunt, a `/loop`)
+has no one watching the screen — so it polls a gate instead, the same way
+`plan-usage --check` gates usage:
+
+```bash
+~/tools/compaction_notify/compaction-check   # once per loop iteration
+# exit 0 = OK · 1 = CHECKPOINT NOW · 2 = UNKNOWN (no/stale state)
+```
+
+On **exit 1**, the agent runs the **pre-compaction checkpoint drill** — flush
+memory, commit WIP, quiesce any live debug/hardware/REPL session to a resumable
+state with a note on how to re-attach, drop a breadcrumb — so compaction becomes
+survivable instead of amnesia mid-task. Full protocol: **[CHECKPOINT.md](CHECKPOINT.md)**.
+
+`compaction-check` reads the same state `statusline.sh` writes (no transcript
+parsing). Threshold `CMN_CHECK_PCT` (default 85), staleness `CMN_CHECK_STALE`
+(default 600s). The agent cannot invoke `/compact` itself — the gate's value is
+proactive checkpointing before the trigger (~96% on 2.1.311) fires.
+
 ## Verify / ground-truth
 
 `/context` is CC's authoritative built-in breakdown — use it to sanity-check the

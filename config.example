@@ -27,3 +27,9 @@
 # disable the jump ping entirely.
 # CMN_JUMP_TOKENS=50000
 # CMN_JUMP_LOOKAHEAD=2
+
+# compaction-check gate (for autonomous runs): % of the trigger at which it
+# exits 1 = CHECKPOINT NOW, and how many seconds until state counts as stale
+# (exit 2 = UNKNOWN).
+# CMN_CHECK_PCT=85
+# CMN_CHECK_STALE=600

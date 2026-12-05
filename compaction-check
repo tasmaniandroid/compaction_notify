@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# compaction-check — "is this session close to auto-compaction?" gate for
+# autonomous / overnight agent runs. Mirrors the `plan-usage --check` idiom:
+# call it once per loop iteration and branch on the exit code.
+#
+#   exit 0 = OK            (room to keep working)
+#   exit 1 = CHECKPOINT    (>= threshold: flush memory/commit/quiesce NOW, then
+#                           /compact at a clean break before auto-compact fires)
+#   exit 2 = UNKNOWN       (no state yet, or stale — statusline hasn't run; do
+#                           NOT treat as a stop on its own, note it and continue)
+#
+# It reads the state that statusline.sh writes each turn
+# (~/.cache/compaction_notify/<session-id>.state) — no transcript parsing.
+#
+# Usage: compaction-check [--session ID] [--pct N] [--stale SECONDS] [--quiet]
+#   --session  session id (default: $CLAUDE_CODE_SESSION_ID)
+#   --pct      checkpoint threshold, % of the compaction trigger (default $CMN_CHECK_PCT or 85)
+#   --stale    seconds after which state counts as stale -> UNKNOWN (default $CMN_CHECK_STALE or 600)
+#   --quiet    no stdout, just the exit code
+set -u
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib.sh
+. "$HERE/lib.sh" 2>/dev/null || { echo "compaction-check: lib.sh missing" >&2; exit 2; }
+
+SID="${CLAUDE_CODE_SESSION_ID:-}"
+PCT_THRESH="${CMN_CHECK_PCT:-85}"
+STALE="${CMN_CHECK_STALE:-600}"
+quiet=0
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --session) SID="$2"; shift 2;;
+    --pct)     PCT_THRESH="$2"; shift 2;;
+    --stale)   STALE="$2"; shift 2;;
+    --quiet|-q) quiet=1; shift;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0;;
+    *) echo "compaction-check: unknown arg: $1" >&2; exit 2;;
+  esac
+done
+
+say() { [ "$quiet" -eq 1 ] || printf '%s\n' "$*"; }
+
+if [ -z "$SID" ]; then
+  say "ctx UNKNOWN (no session id — set CLAUDE_CODE_SESSION_ID or pass --session)"
+  exit 2
+fi
+
+state="$(cmn_state_file "$SID")"
+if [ ! -f "$state" ]; then
+  say "ctx UNKNOWN (no state for ${SID:0:8} — statusline has not run this session yet)"
+  exit 2
+fi
+
+# shellcheck disable=SC1090
+. "$state" 2>/dev/null || { say "ctx UNKNOWN (unreadable state)"; exit 2; }
+
+PCT="${CMN_PCT:-0}"; case "$PCT" in ''|*[!0-9]*) PCT=0;; esac
+now="$(date +%s)"; age=$(( now - ${CMN_TS:-0} ))
+label="${CMN_LABEL:-${SID:0:8}}"
+turns="${CMN_TURNS:-}"
+if [ -n "$turns" ] && [ "$turns" -ge 0 ] 2>/dev/null; then
+  if [ "$turns" -gt 99 ]; then turns=">99t"; else turns="~${turns}t"; fi
+else turns="~?t"; fi
+delta=""; [ "${CMN_LAST_DELTA:-0}" -gt 0 ] 2>/dev/null && delta=" · +$(cmn_fmt_k "$CMN_LAST_DELTA")"
+
+if [ "$age" -gt "$STALE" ]; then
+  say "ctx UNKNOWN (${label}: state ${age}s stale — session idle/closed?)"
+  exit 2
+fi
+
+line="${label}: ctx ${PCT}% · ${turns}${delta}"
+if [ "$PCT" -ge "$PCT_THRESH" ]; then
+  say "${line} · CHECKPOINT NOW (>=${PCT_THRESH}%)"
+  exit 1
+fi
+say "${line} · OK"
+exit 0
