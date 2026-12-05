@@ -1,56 +1,93 @@
 # Pre-compaction checkpoint protocol (for autonomous / overnight agents)
 
-Compaction is **amnesia**: it replaces the live context with a lossy summary.
-It cannot be stopped from inside the run, but with a little runway an agent can
-make sure **nothing that matters dies with the context**. This is the drill to
-run the moment `compaction-check` trips (exit 1) — or any time you cross ~85%.
+Compaction replaces the live conversation with a **lossy summary** — a *faint
+whisper* of what you knew. It can't be stopped from inside the run. The goal of
+this drill is simple:
+
+> **Make the durable anchors complete and current enough that a restored instance
+> resumes with zero rediscovery — so the summary becomes a bonus, not a
+> dependency.** The user's framing: *"I want you, not a faint whisper of you, to
+> pop back."*
+
+Distilled from a real long autonomous session (handover
+`handovers/2026-12-05_pre-compaction-routine_softools-0c.md`).
+
+## Lossy vs durable — spend your last tokens on the durable
+
+What the summary blurs is lost. What survives a compaction **verbatim**:
+
+| Anchor | Survives? | Who has it |
+|---|---|---|
+| **Memory files** (`~/.claude/projects/<slug>/memory/*.md` + `MEMORY.md`) | ✅ reloaded every future session | **every agent** — the universal anchor |
+| **Git commits** (code + committed artifacts) | ✅ on disk, immune to summary | only if you're in a repo you can commit |
+| **Scheduled-wakeup `prompt`** (autonomous `/loop` / ScheduleWakeup) | ✅ re-invocation carries it verbatim | only autonomous loops |
+| The conversation / your reasoning | ❌ summarized, lossy | — |
+
+So reorder the last tokens toward anchors, not prose.
 
 ## The gate
 
-Call this once per loop iteration, exactly like `plan-usage --check`:
+Poll once per loop iteration, like `plan-usage --check`:
 
 ```bash
-~/tools/compaction_notify/compaction-check
-case $? in
-  0) : ;;                      # OK — keep working
-  1) run_checkpoint_drill ;;   # CHECKPOINT NOW
-  2) : ;;                      # UNKNOWN (no/stale state) — note it, keep going
-esac
+compaction-check            # 0 = OK · 1 = CHECKPOINT NOW · 2 = UNKNOWN (no/stale state)
 ```
 
-Exit **0 = OK**, **1 = CHECKPOINT NOW** (≥ threshold, default 85%), **2 = UNKNOWN**
-(statusline hasn't run / state stale — not a stop on its own).
+On **exit 1**, run the drill below while you still have runway (it's ~6–12 tool
+calls; that's why the gate trips at 85%, not 95% — don't leave it so late a
+single big read compacts you mid-drill). **Exit 2** (UNKNOWN) is not a stop on
+its own — note it and continue.
 
-## The drill (do these BEFORE auto-compact fires, ~96% on CC 2.1.311)
+## The drill
 
-Order matters — durable first, cheap-to-redo last:
+**1 and 2 are the universal core — do them even if you can do nothing else.**
 
-1. **Flush memory.** Write/append what the summary would lose: the current
-   hypothesis, the next concrete step, dead-ends already ruled out, exact
-   addresses/offsets/handles in play. Memory survives compaction; context does not.
-2. **Commit work-in-progress.** `git add -A && git commit` (a WIP commit is fine
-   — it is recoverable; an uncommitted edit buried under a summary is not).
-3. **Quiesce live/stateful connections to a known-resumable state.** A debugger,
-   JTAG/SWD, serial console, `fm3-tool` lock, GhidraMCP session, an open REPL —
-   bring it to a safe, documented point and **write down how to re-attach**
-   (target state, breakpoints set, what you were about to do). After compaction
-   you will not remember the live handle; the note is your only way back.
-4. **Drop a breadcrumb/handover note** naming the thread: what you were doing,
-   where you are, what is next — so the post-compaction you (or the next agent)
-   resumes the *hunt*, not a cold summary.
-5. **Then `/compact` at this clean break** (user action — the agent cannot invoke
-   it). A user-timed `/compact <focus>` preserves the active thread far better
-   than an auto-compaction. If no one is at the keyboard, auto-compact will fire
-   near the full window — but steps 1–4 mean it is survivable.
+1. **Rewrite your READ-FIRST memory to the CURRENT state.** Keep one memory
+   flagged *"READ THIS FIRST after a compaction"* (e.g. `active-work-resume`).
+   Rewrite it to the **live** task, workspace, harness, status, next action,
+   boundaries, peer, key handles. The #1 failure mode observed: this memory had
+   drifted to a *previous phase's* history (414 lines) and would have sent the
+   restored instance to resume the **wrong task**. Explicitly label any other
+   memories that are now *mothballed* context so they aren't mistaken for live.
+2. **Fix the `MEMORY.md` index pointer** so its one-line entry matches the
+   rewrite (it's scanned first; a stale pointer undoes step 1).
+3. **Capture ranked insights + next-levers** — the *conclusions* a restored
+   instance would otherwise re-derive, not just state. ("The 19 failures are
+   harness bugs not reconstruction gaps: (a)… (b)… — fix these first, high
+   payoff." One line saves an hour.)
+4. **If you're in a repo you can commit:** commit everything (a WIP commit is
+   recoverable; an uncommitted edit under a summary is not), and **move analysis
+   out of `/tmp`/scratchpad into committed files** — `/tmp` can clear between
+   sessions. *Skip if you don't commit or can't.*
+5. **If you hold a live/stateful connection** — a debugger, JTAG/SWD, serial
+   console, an `fm3-tool`/lock, a GhidraMCP session, an open REPL — bring it to a
+   safe, documented point and **write down how to re-attach** (target state,
+   breakpoints, what you were about to do). After compaction the live handle is
+   gone from your memory; the note is your only way back. *Skip if you hold none.*
+6. **Autonomous loops:** make the ScheduleWakeup `prompt` re-state the task
+   verbatim, so the re-invocation restates the job even if the summary blurs it.
+7. **Then `/compact` at this clean break** — a *user* action (the agent can't
+   invoke it). A user-timed `/compact <focus>` preserves the thread far better
+   than auto-compaction. Unattended, auto-compact fires near the full window
+   (~96% on 2.1.311) — steps 1–3 make that survivable.
 
-## Why early matters
+## Acceptance test
 
-A single huge tool result can jump the context tens of thousands of tokens in
-one step (the meter's `+Nk` / the jump ping). Don't wait for 95% — when the gate
-trips at 85% you still have the runway to do steps 1–4 deliberately. At 95% a
-single big read can compact you mid-drill.
+A restored instance should read `MEMORY.md` → the READ-FIRST memory → one or two
+linked design memories → and **pick up the exact next action without re-reading
+the codebase or re-deriving decisions**. If it would have to rediscover
+something, that something belongs in an anchor *now*.
+
+## A READ-FIRST memory, by shape
+
+Not every run is a firmware rebuild, but the skeleton generalizes — see the
+verbatim real example in the handover. Frontmatter `description` carries the live
+task in one line; body leads with **READ THIS FIRST after a compaction** and the
+live companion memories, then: **Mission · Current workspace · Status (dated) ·
+Live task / next action · Boundaries · Peers · Key commits.** Keep it current;
+label mothballed memories as such.
 
 ## Tuning
 
-`CMN_CHECK_PCT` (default 85) sets the gate threshold; `CMN_CHECK_STALE` (default
-600s) when state counts as stale. Set in `~/.config/compaction_notify/config`.
+`CMN_CHECK_PCT` (default 85) — gate threshold. `CMN_CHECK_STALE` (default 600s) —
+when state counts as stale. Set in `~/.config/compaction_notify/config`.

@@ -19,7 +19,9 @@
 #   --quiet    no stdout, just the exit code
 set -u
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Resolve through symlinks (this is symlinked into ~/.local/bin) so lib.sh is
+# found next to the REAL script, not next to the symlink.
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 # shellcheck source=lib.sh
 . "$HERE/lib.sh" 2>/dev/null || { echo "compaction-check: lib.sh missing" >&2; exit 2; }
 
@@ -72,6 +74,7 @@ fi
 line="${label}: ctx ${PCT}% · ${turns}${delta}"
 if [ "$PCT" -ge "$PCT_THRESH" ]; then
   say "${line} · CHECKPOINT NOW (>=${PCT_THRESH}%)"
+  say "  → rewrite READ-FIRST memory + MEMORY.md index to live state; snapshot scratchpad; commit if a repo; quiesce live sessions; then /compact. Drill: $HERE/CHECKPOINT.md"
   exit 1
 fi
 say "${line} · OK"
