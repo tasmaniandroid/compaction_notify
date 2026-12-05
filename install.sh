@@ -65,3 +65,10 @@ echo "  settings       -> $SETTINGS  (backup: $backup)"
 echo
 echo "Open a new Claude Code session (or run a turn) to see the meter. Existing"
 echo "hooks were preserved. To remove: $HERE/uninstall.sh"
+echo
+if [ -f "$HOME/.claude/CLAUDE.md" ] && grep -q "Context compaction (stay whole across it)" "$HOME/.claude/CLAUDE.md" 2>/dev/null; then
+  echo "note: the 'Context compaction' block is already in ~/.claude/CLAUDE.md."
+else
+  echo "TIP: to make every agent aware of this tool (not just show the meter), add"
+  echo "     the 'Context compaction' block from $HERE/README.md to ~/.claude/CLAUDE.md."
+fi

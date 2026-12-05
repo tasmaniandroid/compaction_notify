@@ -59,6 +59,54 @@ no compaction setting. The script:
 Open a new session (or just take a turn) and the meter appears in your status
 line. Remove everything with `~/tools/compaction_notify/uninstall.sh`.
 
+## Deploy elsewhere / hand it to an agent
+
+`install.sh` wires the tool into the environment, but a running agent reads its
+standing instructions from `~/.claude/CLAUDE.md` — which lives **outside any
+repo**. So to make *every* session aware the tool exists (so an agent reaches for
+`compaction-check` and the checkpoint drill on its own, unprompted), add the
+block below to `~/.claude/CLAUDE.md` as well. That one step is what turns "a tool
+that's installed" into "a habit every agent has."
+
+**Paste-ready prompt to hand another agent:**
+
+> Install `compaction_notify` — a live context-compaction meter + early-warning +
+> autonomous checkpoint gate for Claude Code. If it isn't already at
+> `~/tools/compaction_notify`, clone it there
+> (`git clone https://github.com/tasmaniandroid/compaction_notify.git ~/tools/compaction_notify`).
+> Then: (1) run `~/tools/compaction_notify/install.sh` (needs `jq`); (2) append
+> the "Context compaction" block from its `README.md` to `~/.claude/CLAUDE.md`,
+> skipping it if a block with that heading is already there. It is warn-only and
+> changes no compaction setting. Report exactly what you changed.
+
+**The `~/.claude/CLAUDE.md` block** (append once; the `plan-usage --check`
+reference is to a separate local tool — drop that clause if you don't have it,
+and adjust the version note for your Claude Code build):
+
+```markdown
+## Context compaction (stay whole across it)
+
+- Compaction is a sudden hard cut, not a gradual fade — whatever didn't make it into a durable
+  anchor is gone mid-thought. Treat your own continuity across it with care: the **memory files**,
+  any **asked-for commits**, and the **wakeup prompt** survive it verbatim; the conversation summary
+  does not. Spend the last tokens before a compaction on the anchors, not on prose.
+- **`compaction_notify`** (`~/tools/compaction_notify/`, installed user-scope — statusLine + a Stop
+  hook) measures how close the current session is to auto-compaction and surfaces it: a live
+  status-line meter (`ctx NN% · ~Nt · +Nk`), desktop warnings at 75%/90%, and a sudden-jump ping,
+  all from the statusLine `context_window` data (no transcript parsing). Warn-only — it changes no
+  compaction setting; its README documents the levers (`autoCompactEnabled`, `/autocompact`,
+  `idleCompaction`). NB on this build (CC 2.1.311, native-1M models) auto-compaction fires near the
+  **full** window (~96%), not 400k — that 400k default is v2.1.334+.
+- **Autonomous / overnight runs:** gate on **`compaction-check`** (on PATH) once per iteration — the
+  sibling of `plan-usage --check`: exit **0 = OK, 1 = CHECKPOINT NOW (≥85%), 2 = UNKNOWN** (no/stale
+  state; not a stop on its own). On a CHECKPOINT, run the drill in
+  `~/tools/compaction_notify/CHECKPOINT.md` *before* auto-compact fires: rewrite the READ-FIRST
+  resume memory + its `MEMORY.md` index to the **live** state (the universal anchor — a drifted one
+  resumes the wrong task), snapshot scratch out of `/tmp`, **commit only if asked** (record the hash
+  to memory), and quiesce any live debug/hardware/REPL session to a resumable state with re-attach
+  notes. You cannot invoke `/compact` yourself — the value is checkpointing before the cut.
+```
+
 ## Configure
 
 Edit `~/.config/compaction_notify/config` (takes effect next turn). See
