@@ -62,8 +62,9 @@ if [ -n "$turns" ] && [ "$turns" -ge 0 ] 2>/dev/null; then
 else
   runway="soon"
 fi
-title="Claude Code context ${PCT}%"
-body="Context at ${PCT}% of the compaction point — ${runway} of runway. Consider /compact at a clean breakpoint."
+label="${CMN_LABEL:-$SID}"
+title="${label}: context ${PCT}%"
+body="${label} is at ${PCT}% of the compaction point — ${runway} of runway. Consider /compact at a clean breakpoint."
 
 urgency="normal"
 [ "$target" -ge 90 ] && urgency="critical"

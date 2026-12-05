@@ -19,16 +19,29 @@ input="$(cat 2>/dev/null)"
 
 # --- Parse the statusLine JSON (fields per CC 2.1.311 docs). ---
 if command -v jq >/dev/null 2>&1; then
-  IFS=$'\t' read -r SID WIN CUR MODEL < <(
+  # One field per line (NOT tab-split: tab is IFS-whitespace, so consecutive
+  # tabs collapse and an empty field would shift the others along).
+  { IFS= read -r SID; IFS= read -r WIN; IFS= read -r CUR
+    IFS= read -r MODEL; IFS= read -r SNAME; IFS= read -r PDIR; } < <(
     printf '%s' "$input" | jq -r '
-      [ (.session_id // "unknown"),
-        (.context_window.context_window_size // 0),
-        (.context_window.total_input_tokens // 0),
-        (.model.id // "?")
-      ] | @tsv' 2>/dev/null
+      (.session_id // "unknown"),
+      (.context_window.context_window_size // 0),
+      (.context_window.total_input_tokens // 0),
+      (.model.id // "?"),
+      (.session_name // ""),
+      (.workspace.project_dir // .cwd // "")' 2>/dev/null
   )
 fi
 SID="${SID:-unknown}"; WIN="${WIN:-0}"; CUR="${CUR:-0}"; MODEL="${MODEL:-?}"
+SNAME="${SNAME:-}"; PDIR="${PDIR:-}"
+
+# Human label for notifications so concurrent sessions are tellable apart:
+# session name if set, else the project folder, plus a short session id.
+_short="${SID:0:8}"
+_base=""; [ -n "$PDIR" ] && _base="$(basename -- "$PDIR" 2>/dev/null)"
+if   [ -n "$SNAME" ]; then LABEL="$SNAME ($_short)"
+elif [ -n "$_base" ] && [ "$_base" != "/" ]; then LABEL="$_base ($_short)"
+else LABEL="$_short"; fi
 
 # Before the first model response there is no usable context figure.
 case "$WIN" in ''|*[!0-9]*) WIN=0;; esac
@@ -92,8 +105,8 @@ if [ "${CMN_JUMP_LOOKAHEAD:-0}" -gt 0 ] 2>/dev/null && [ "$last_delta" -ge "$CMN
       last_jumped="$(cat "$jf" 2>/dev/null)"; case "$last_jumped" in ''|*[!0-9]*) last_jumped=0;; esac
     fi
     if [ $((CUR - last_jumped)) -ge "$CMN_JUMP_TOKENS" ]; then
-      cmn_notify critical "Claude Code: +$(cmn_fmt_k "$last_delta") in one step" \
-        "Context jumped to ${PCT}% ($(cmn_fmt_k "$CUR")/$(cmn_fmt_k "$TT")). A couple more like that hits compaction — consider /compact now."
+      cmn_notify critical "⚠ ${LABEL}: +$(cmn_fmt_k "$last_delta") in one step → ${PCT}%" \
+        "$LABEL context jumped to ${PCT}% ($(cmn_fmt_k "$CUR")/$(cmn_fmt_k "$TT")). A couple more like that hits compaction — consider /compact now."
       printf '%s\n' "$CUR" > "$jf" 2>/dev/null || true
     fi
   fi
@@ -135,6 +148,7 @@ printf '%sctx %d%% %s %s%s%s\n' "$col" "$PCT" "$bar" "$turns_s" "$delta_s" "$rst
 # --- Cache state for the Stop hook (sourced as shell). ---
 {
   printf 'CMN_SID=%q\n'    "$SID"
+  printf 'CMN_LABEL=%q\n'  "$LABEL"
   printf 'CMN_WIN=%s\n'    "$WIN"
   printf 'CMN_CUR=%s\n'    "$CUR"
   printf 'CMN_TT=%s\n'     "$TT"
