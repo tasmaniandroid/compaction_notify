@@ -1,0 +1,29 @@
+# compaction_notify config — copied to ~/.config/compaction_notify/config on
+# install (only if absent). Shell syntax; sourced by the scripts. Uncomment to
+# override a default. Takes effect on the next turn (no reinstall needed).
+
+# Fraction of the context window at which auto-compaction is ASSUMED to fire.
+# CC 2.1.311 fires proactively ~0.96-0.98 of the window; 0.95 is slightly
+# conservative so the meter hits 100% just before the real fire. Raise toward
+# 0.97 for a less alarmist meter, lower for more runway.
+# CMN_TRIGGER_PCT=0.95
+
+# Percent-of-trigger thresholds at which the Stop hook pings (ascending).
+# CMN_WARN_THRESHOLDS="75 90"
+
+# Progress-bar width in characters.
+# CMN_BAR_WIDTH=8
+
+# How many recent per-turn deltas feed the rate / turns-left estimate.
+# CMN_HISTORY_WINDOW=6
+
+# 1 = ANSI colour in the meter (green/yellow/red), 0 = plain.
+# CMN_COLOR=1
+
+# Sudden-jump ping: warn the instant a single reading grows by >= this many
+# tokens AND the remaining runway is <= CMN_JUMP_LOOKAHEAD such jumps (so it
+# stays silent when there's plenty of headroom). Catches a huge tool dump that
+# vaults past the 75/90 thresholds in one step. Set CMN_JUMP_LOOKAHEAD=0 to
+# disable the jump ping entirely.
+# CMN_JUMP_TOKENS=50000
+# CMN_JUMP_LOOKAHEAD=2

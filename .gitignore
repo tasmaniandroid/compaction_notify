@@ -1,0 +1,6 @@
+# Runtime state (regenerable, per-session; never belongs in the repo)
+*.state
+*.hist
+*.fired
+state/
+.ccache/
