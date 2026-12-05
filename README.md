@@ -131,9 +131,9 @@ has no one watching the screen — so it polls a gate instead, the same way
 On **exit 1**, the agent runs the **pre-compaction checkpoint drill**, centred on
 the one anchor every agent has — **memory**: rewrite the READ-FIRST resume memory
 + `MEMORY.md` index to the *live* state (the summary is lossy; memory survives
-verbatim). Then, *conditionally*: commit WIP if it's in a repo, snapshot
-scratchpad out of `/tmp`, quiesce any live debug/hardware/REPL session to a
-resumable state with re-attach notes. So compaction becomes survivable instead of
+verbatim). Then, *conditionally*: commit only if you were asked to (repos are stable on
+disk; record the hash to memory), snapshot scratchpad out of `/tmp`, quiesce any
+live debug/hardware/REPL session to a resumable state with re-attach notes. So compaction becomes survivable instead of
 amnesia mid-task. Full protocol: **[CHECKPOINT.md](CHECKPOINT.md)**.
 
 `compaction-check` reads the same state `statusline.sh` writes (no transcript

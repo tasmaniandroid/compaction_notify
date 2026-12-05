@@ -74,7 +74,7 @@ fi
 line="${label}: ctx ${PCT}% · ${turns}${delta}"
 if [ "$PCT" -ge "$PCT_THRESH" ]; then
   say "${line} · CHECKPOINT NOW (>=${PCT_THRESH}%)"
-  say "  → rewrite READ-FIRST memory + MEMORY.md index to live state; snapshot scratchpad; commit if a repo; quiesce live sessions; then /compact. Drill: $HERE/CHECKPOINT.md"
+  say "  → rewrite READ-FIRST memory + MEMORY.md index to live state; snapshot scratchpad; commit only if asked (record hash to memory); quiesce live sessions; then /compact. Drill: $HERE/CHECKPOINT.md"
   exit 1
 fi
 say "${line} · OK"

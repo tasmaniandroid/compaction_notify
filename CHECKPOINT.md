@@ -55,10 +55,15 @@ its own — note it and continue.
    instance would otherwise re-derive, not just state. ("The 19 failures are
    harness bugs not reconstruction gaps: (a)… (b)… — fix these first, high
    payoff." One line saves an hour.)
-4. **If you're in a repo you can commit:** commit everything (a WIP commit is
-   recoverable; an uncommitted edit under a summary is not), and **move analysis
-   out of `/tmp`/scratchpad into committed files** — `/tmp` can clear between
-   sessions. *Skip if you don't commit or can't.*
+4. **Commit only if you were told to commit at compaction.** The repositories
+   are reasonably stable on disk, so a commit isn't always needed. If you were:
+   commit following all the normal guidelines for that repository; consider
+   making a **temporary local branch** and documenting it. Remember you can
+   always **roll back** that commit if it turns out it wasn't needed. **Record
+   the commit hash to memory** so that on return you can tell whether you're
+   behind or ahead. (Either way, move any analysis worth keeping out of
+   `/tmp`/scratchpad into a durable file — `/tmp` can clear between sessions.)
+   *Skip the commit if you weren't asked to.*
 5. **If you hold a live/stateful connection** — a debugger, JTAG/SWD, serial
    console, an `fm3-tool`/lock, a GhidraMCP session, an open REPL — bring it to a
    safe, documented point and **write down how to re-attach** (target state,
