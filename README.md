@@ -47,10 +47,17 @@ State lives under `~/.cache/compaction_notify/` (regenerable; git-ignored).
 ~/tools/compaction_notify/install.sh
 ```
 
-Needs `jq`. It backs up `settings.json`, sets `statusLine`, appends one `Stop`
-hook (preserving any existing hooks), and seeds `~/.config/compaction_notify/config`.
-Start a new session (or take a turn) to see the meter. Remove with
-`uninstall.sh`.
+That's the whole install. Needs `jq`. It is idempotent, warn-only, and changes
+no compaction setting. The script:
+
+1. backs up `~/.claude/settings.json`;
+2. sets the `statusLine` to the meter and appends one `Stop` hook — **keeping any
+   hooks you already have**;
+3. symlinks `compaction-check` into `~/.local/bin` (for autonomous runs);
+4. seeds `~/.config/compaction_notify/config`.
+
+Open a new session (or just take a turn) and the meter appears in your status
+line. Remove everything with `~/tools/compaction_notify/uninstall.sh`.
 
 ## Configure
 

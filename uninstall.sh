@@ -30,5 +30,12 @@ jq --arg sl "$SL" --arg sh "$SH" '
 jq -e . "$tmp" >/dev/null 2>&1 || { echo "uninstall: produced invalid JSON; left $SETTINGS untouched" >&2; rm -f "$tmp"; exit 1; }
 mv "$tmp" "$SETTINGS"
 
+# Remove the compaction-check symlink if it points at ours.
+BINDIR="$HOME/.local/bin"
+if [ -L "$BINDIR/compaction-check" ] && \
+   [ "$(readlink -f "$BINDIR/compaction-check" 2>/dev/null)" = "$(readlink -f "$HERE/compaction-check" 2>/dev/null)" ]; then
+  rm -f "$BINDIR/compaction-check" && echo "removed $BINDIR/compaction-check"
+fi
+
 echo "removed compaction_notify from $SETTINGS (backup: $backup)"
 echo "note: per-session cache under ${CMN_STATE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/compaction_notify} and your config were left in place."

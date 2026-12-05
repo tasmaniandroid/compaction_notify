@@ -13,7 +13,7 @@ CFG_EXAMPLE="$HERE/config.example"
 CFG_DEST="${XDG_CONFIG_HOME:-$HOME/.config}/compaction_notify/config"
 
 command -v jq >/dev/null 2>&1 || { echo "install: jq is required" >&2; exit 1; }
-chmod +x "$SL" "$SH" "$HERE/lib.sh" 2>/dev/null || true
+chmod +x "$SL" "$SH" "$HERE/lib.sh" "$HERE/compaction-check" 2>/dev/null || true
 
 mkdir -p "$(dirname "$SETTINGS")"
 [ -f "$SETTINGS" ] || echo '{}' > "$SETTINGS"
@@ -49,10 +49,19 @@ if [ ! -f "$CFG_DEST" ] && [ -f "$CFG_EXAMPLE" ]; then
   echo "installed default config -> $CFG_DEST"
 fi
 
+# Put compaction-check on PATH for autonomous runs (best-effort; additive).
+BINDIR="$HOME/.local/bin"
+link_note="(skipped — ~/.local/bin unavailable)"
+if mkdir -p "$BINDIR" 2>/dev/null && ln -sf "$HERE/compaction-check" "$BINDIR/compaction-check" 2>/dev/null; then
+  link_note="$BINDIR/compaction-check"
+  case ":$PATH:" in *":$BINDIR:"*) ;; *) link_note="$link_note  (note: ~/.local/bin is not on PATH)";; esac
+fi
+
 echo "installed:"
-echo "  statusLine -> $SL"
-echo "  Stop hook  -> $SH"
-echo "  settings   -> $SETTINGS  (backup: $backup)"
+echo "  statusLine     -> $SL"
+echo "  Stop hook      -> $SH"
+echo "  compaction-check -> $link_note"
+echo "  settings       -> $SETTINGS  (backup: $backup)"
 echo
 echo "Open a new Claude Code session (or run a turn) to see the meter. Existing"
 echo "hooks were preserved. To remove: $HERE/uninstall.sh"
