@@ -4,8 +4,10 @@
 # call it once per loop iteration and branch on the exit code.
 #
 #   exit 0 = OK            (room to keep working)
-#   exit 1 = CHECKPOINT    (>= threshold: flush memory/commit/quiesce NOW, then
-#                           /compact at a clean break before auto-compact fires)
+#   exit 1 = CHECKPOINT    (>= threshold: run the checkpoint drill, then KEEP
+#                           WORKING. This is NOT a stop. Never pause or idle-wait
+#                           for a compaction — it only fires as context grows from
+#                           doing work, so waiting for it deadlocks.)
 #   exit 2 = UNKNOWN       (no state yet, or stale — statusline hasn't run; do
 #                           NOT treat as a stop on its own, note it and continue)
 #
@@ -73,8 +75,8 @@ fi
 
 line="${label}: ctx ${PCT}% · ${turns}${delta}"
 if [ "$PCT" -ge "$PCT_THRESH" ]; then
-  say "${line} · CHECKPOINT NOW (>=${PCT_THRESH}%)"
-  say "  → rewrite READ-FIRST memory + MEMORY.md index to live state; snapshot scratchpad; commit only if asked (record hash to memory); quiesce live sessions; then /compact. Drill: $HERE/CHECKPOINT.md"
+  say "${line} · CHECKPOINT NOW (>=${PCT_THRESH}%) — checkpoint, then KEEP WORKING (not a stop; never wait for compaction)"
+  say "  → rewrite READ-FIRST memory + MEMORY.md index to live state; snapshot scratchpad; commit only if asked (record hash to memory); quiesce live sessions; then resume the task. Drill: $HERE/CHECKPOINT.md"
   exit 1
 fi
 say "${line} · OK"

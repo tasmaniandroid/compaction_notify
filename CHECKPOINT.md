@@ -35,8 +35,16 @@ compaction-check            # 0 = OK · 1 = CHECKPOINT NOW · 2 = UNKNOWN (no/st
 
 On **exit 1**, run the drill below while you still have runway (it's ~6–12 tool
 calls; that's why the gate trips at 85%, not 95% — don't leave it so late a
-single big read compacts you mid-drill). **Exit 2** (UNKNOWN) is not a stop on
-its own — note it and continue.
+single big read compacts you mid-drill), **then immediately resume the task**.
+**Exit 2** (UNKNOWN) is not a stop on its own — note it and continue.
+
+> ⚠️ **Shaped like `plan-usage --check`, but the opposite in consequence.** A
+> `plan-usage` WARNING means *stop the run*. A `compaction-check` CHECKPOINT does
+> **not** mean stop — compaction is a hazard you work *through*, not a goal or a
+> stop condition. **Never pause, go idle, or "wait for the compaction to
+> happen."** You cannot invoke `/compact`, and auto-compaction only fires as
+> context *grows from doing work* — so waiting for it is a deadlock (no work → no
+> growth → no compaction → you wait forever). Checkpoint, then keep working.
 
 ## The drill
 
@@ -71,10 +79,13 @@ its own — note it and continue.
    gone from your memory; the note is your only way back. *Skip if you hold none.*
 6. **Autonomous loops:** make the ScheduleWakeup `prompt` re-state the task
    verbatim, so the re-invocation restates the job even if the summary blurs it.
-7. **Then `/compact` at this clean break** — a *user* action (the agent can't
-   invoke it). A user-timed `/compact <focus>` preserves the thread far better
-   than auto-compaction. Unattended, auto-compact fires near the full window
-   (~96% on 2.1.311) — steps 1–3 make that survivable.
+7. **Then get back to work — do not wait for the cut.** With the anchors set
+   down, the eventual compaction is survivable, so resume the task immediately.
+   If a *user* is present they may `/compact <focus>` at this clean break (an
+   agent can't invoke it, and a user-timed compact preserves the thread better
+   than an auto one) — but you never stop or idle to make that happen.
+   Unattended, auto-compaction fires on its own near the full window (~96% on
+   2.1.311) *because you kept working*; steps 1–3 are what make it painless.
 
 ## Acceptance test
 

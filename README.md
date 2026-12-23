@@ -97,14 +97,22 @@ and adjust the version note for your Claude Code build):
   compaction setting; its README documents the levers (`autoCompactEnabled`, `/autocompact`,
   `idleCompaction`). NB on this build (CC 2.1.311, native-1M models) auto-compaction fires near the
   **full** window (~96%), not 400k — that 400k default is v2.1.334+.
-- **Autonomous / overnight runs:** gate on **`compaction-check`** (on PATH) once per iteration — the
-  sibling of `plan-usage --check`: exit **0 = OK, 1 = CHECKPOINT NOW (≥85%), 2 = UNKNOWN** (no/stale
-  state; not a stop on its own). On a CHECKPOINT, run the drill in
-  `~/tools/compaction_notify/CHECKPOINT.md` *before* auto-compact fires: rewrite the READ-FIRST
+- **Autonomous / overnight runs:** gate on **`compaction-check`** (on PATH) once per iteration. It is
+  shaped like `plan-usage --check` (poll it, branch on the exit code) but its consequence is the
+  **opposite**: exit **0 = OK, 1 = CHECKPOINT NOW (≥85%), 2 = UNKNOWN** (no/stale state). A
+  `plan-usage` WARNING means *stop the run*; a `compaction-check` CHECKPOINT does **NOT** mean stop.
+  On exit 1, run the quick drill in `~/tools/compaction_notify/CHECKPOINT.md` — rewrite the READ-FIRST
   resume memory + its `MEMORY.md` index to the **live** state (the universal anchor — a drifted one
   resumes the wrong task), snapshot scratch out of `/tmp`, **commit only if asked** (record the hash
-  to memory), and quiesce any live debug/hardware/REPL session to a resumable state with re-attach
-  notes. You cannot invoke `/compact` yourself — the value is checkpointing before the cut.
+  to memory), quiesce any live debug/hardware/REPL session to a resumable state with re-attach notes —
+  and then **immediately resume the task**.
+- **Compaction is a hazard you work THROUGH, never a goal, milestone, or stop condition. Never stop,
+  pause, or idle-wait for a compaction to happen.** It is not something you trigger or wait for — you
+  cannot invoke `/compact` yourself, and auto-compaction only fires as context *grows from doing
+  work*. So holding off work "until it compacts" is a **deadlock**: no work → no growth → no
+  compaction → you wait forever. If you ever catch yourself waiting on a compaction, that is the bug —
+  resume the task. The checkpoint drill is a brief (~6–12 tool-call) interlude that makes the eventual
+  cut survivable; it is not a reason to go idle. Keep working.
 ```
 
 ## Configure
@@ -175,21 +183,30 @@ The meter buys you the chance to checkpoint (memory, a commit, a handover note)
 ## For autonomous / overnight agents: the checkpoint gate
 
 The meter + toasts warn *you*. An unattended agent (an overnight hunt, a `/loop`)
-has no one watching the screen — so it polls a gate instead, the same way
-`plan-usage --check` gates usage:
+has no one watching the screen — so it polls a gate instead, shaped like
+`plan-usage --check`:
 
 ```bash
 ~/tools/compaction_notify/compaction-check   # once per loop iteration
 # exit 0 = OK · 1 = CHECKPOINT NOW · 2 = UNKNOWN (no/stale state)
 ```
 
-On **exit 1**, the agent runs the **pre-compaction checkpoint drill**, centred on
-the one anchor every agent has — **memory**: rewrite the READ-FIRST resume memory
-+ `MEMORY.md` index to the *live* state (the summary is lossy; memory survives
-verbatim). Then, *conditionally*: commit only if you were asked to (repos are stable on
-disk; record the hash to memory), snapshot scratchpad out of `/tmp`, quiesce any
-live debug/hardware/REPL session to a resumable state with re-attach notes. So compaction becomes survivable instead of
-amnesia mid-task. Full protocol: **[CHECKPOINT.md](CHECKPOINT.md)**.
+> **Shaped like `plan-usage --check`, opposite in consequence.** A `plan-usage`
+> WARNING means *stop the run*. A `compaction-check` CHECKPOINT does **not** —
+> compaction is a hazard you work *through*, never a goal or stop condition.
+> **Never pause or idle-wait for a compaction**: you can't invoke `/compact`, and
+> auto-compaction only fires as context *grows from working*, so waiting for it
+> deadlocks (no work → no growth → no compaction). Checkpoint, then keep working.
+
+On **exit 1**, the agent runs the **pre-compaction checkpoint drill** — then
+**immediately resumes the task**. The drill is centred on the one anchor every
+agent has, **memory**: rewrite the READ-FIRST resume memory + `MEMORY.md` index
+to the *live* state (the summary is lossy; memory survives verbatim). Then,
+*conditionally*: commit only if you were asked to (repos are stable on disk;
+record the hash to memory), snapshot scratchpad out of `/tmp`, quiesce any live
+debug/hardware/REPL session to a resumable state with re-attach notes. So
+compaction becomes survivable instead of amnesia mid-task — **not** a reason to go
+idle. Full protocol: **[CHECKPOINT.md](CHECKPOINT.md)**.
 
 `compaction-check` reads the same state `statusline.sh` writes (no transcript
 parsing). Threshold `CMN_CHECK_PCT` (default 85), staleness `CMN_CHECK_STALE`
